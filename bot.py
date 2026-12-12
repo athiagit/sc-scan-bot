@@ -7,21 +7,28 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-# =====================================================================
-# ⚠️ এখানে কোনো টোকেন বা পাসওয়ার্ড নেই। 
-# এটি Koyeb-এর Environment Variables থেকে ডেটা নেবে।
-# =====================================================================
-
+# Environment Variables থেকে ডেটা নেওয়া
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 DB_URL = os.environ.get("DB_URL")
 
-if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
-    print("ERROR: Environment Variables missing! Koyeb-এ টোকেনগুলো সেট করুন।")
+# চেক করা হচ্ছে টোকেনগুলো ঠিকমতো এসেছে কি না
+if not TELEGRAM_BOT_TOKEN:
+    print("ERROR: TELEGRAM_BOT_TOKEN is missing!")
+    exit(1)
+if not GEMINI_API_KEY:
+    print("ERROR: GEMINI_API_KEY is missing!")
+    exit(1)
+if not DB_URL:
+    print("ERROR: DB_URL is missing!")
     exit(1)
 
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash-lite')
+# মডেলের নাম আপডেট করা হলো (যদি 2.5 না থাকে তবে 1.5 ব্যবহার করবে)
+try:
+    model = genai.GenerativeModel('gemini-2.5-flash-lite')
+except:
+    model = genai.GenerativeModel('gemini-1.5-flash')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -41,8 +48,9 @@ def init_bot_db():
         conn.commit()
         cur.close()
         conn.close()
+        print("✅ Database initialized successfully.")
     except Exception as e:
-        print(f"DB Init Error: {e}")
+        print(f"❌ DB Init Error: {e}")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = ("স্বাগতম! আমি **অরন্যা**, SC Scan-এর ডেটাবেস-কানেক্টেড এআই অ্যাসিস্ট্যান্ট।\n\n"
@@ -76,6 +84,7 @@ async def link_account(update: Update, context: ContextTypes.DEFAULT_TYPE):
         cur.close()
         conn.close()
     except Exception as e:
+        print(f"Link Error: {e}")
         await context.bot.send_message(chat_id=chat_id, text="ডেটাবেসে সমস্যা হচ্ছে।")
 
 async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -126,6 +135,7 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await context.bot.send_message(chat_id=chat_id, text=ai_reply)
     except Exception as e:
+        print(f"AI Error: {e}")
         await context.bot.send_message(chat_id=chat_id, text="দুঃখিত, আমি এই মুহূর্তে উত্তর দিতে পারছি না।")
 
 class WebServer(BaseHTTPRequestHandler):
@@ -149,5 +159,5 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler('link', link_account))
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), chat_with_ai))
     
-    print("অরন্যা বট চালু হয়েছে...")
+    print("অরন্যা বট চালু হয়েছে...")
     application.run_polling()
