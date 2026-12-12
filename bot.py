@@ -135,9 +135,8 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await context.bot.send_message(chat_id=chat_id, text=ai_reply)
     except Exception as e:
-        print(f"AI Error: {e}")
-        await context.bot.send_message(chat_id=chat_id, text="দুঃখিত, আমি এই মুহূর্তে উত্তর দিতে পারছি না।")
-
+    print(f"AI Error: {e}") # এটি টার্মিনালে এরর দেখাবে
+    await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {str(e)[:100]}...") # এটি টেলিগ্রামে দেখাবে
 class WebServer(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
