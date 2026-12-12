@@ -18,12 +18,13 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
 
 genai.configure(api_key=GEMINI_API_KEY)
 
-# এখানে মডেলটি অটোমেটিক সিলেক্ট হবে। যদি 2.5 না থাকে তবে 1.5 ব্যবহার করবে।
+# মডেলের নাম আপডেট করা হলো: gemini-2.5-flash
 try:
-    model = genai.GenerativeModel('gemini-1.5-flash')
+    model = genai.GenerativeModel('gemini-2.5-flash')
 except Exception as e:
     print(f"Model load error: {e}")
-    model = genai.GenerativeModel('gemini-pro')
+    # যদি 2.5 ফ্ল্যাশ কাজ না করে, তবে 3.0 প্রিভিউ ট্রাই করবে
+    model = genai.GenerativeModel('gemini-3-flash-preview')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
