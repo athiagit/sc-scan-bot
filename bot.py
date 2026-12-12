@@ -18,13 +18,13 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
 
 genai.configure(api_key=GEMINI_API_KEY)
 
-# মডেলের নাম আপডেট করা হলো: gemini-2.5-flash
+# মডেলের নাম আপডেট করা হলো: gemini-3.5-flash-lite
 try:
-    model = genai.GenerativeModel('gemini-2.5-flash')
+    model = genai.GenerativeModel('gemini-3.5-flash-lite')
 except Exception as e:
     print(f"Model load error: {e}")
-    # যদি 2.5 ফ্ল্যাশ কাজ না করে, তবে 3.0 প্রিভিউ ট্রাই করবে
-    model = genai.GenerativeModel('gemini-3-flash-preview')
+    # যদি 3.5 ফ্ল্যাশ-লাইট কাজ না করে, তবে 3.8 ফ্ল্যাশ ট্রাই করবে
+    model = genai.GenerativeModel('gemini-3.8-flash')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
