@@ -7,28 +7,23 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-# Environment Variables থেকে ডেটা নেওয়া
+# Environment Variables থেকে ডেটা নেওয়া
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 DB_URL = os.environ.get("DB_URL")
 
-# চেক করা হচ্ছে টোকেনগুলো ঠিকমতো এসেছে কি না
-if not TELEGRAM_BOT_TOKEN:
-    print("ERROR: TELEGRAM_BOT_TOKEN is missing!")
-    exit(1)
-if not GEMINI_API_KEY:
-    print("ERROR: GEMINI_API_KEY is missing!")
-    exit(1)
-if not DB_URL:
-    print("ERROR: DB_URL is missing!")
+if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
+    print("ERROR: Environment Variables missing!")
     exit(1)
 
 genai.configure(api_key=GEMINI_API_KEY)
-# মডেলের নাম আপডেট করা হলো (যদি 2.5 না থাকে তবে 1.5 ব্যবহার করবে)
+
+# এখানে মডেলটি অটোমেটিক সিলেক্ট হবে। যদি 2.5 না থাকে তবে 1.5 ব্যবহার করবে।
 try:
-    model = genai.GenerativeModel('gemini-2.5-flash-lite')
-except:
     model = genai.GenerativeModel('gemini-1.5-flash')
+except Exception as e:
+    print(f"Model load error: {e}")
+    model = genai.GenerativeModel('gemini-pro')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -48,7 +43,7 @@ def init_bot_db():
         conn.commit()
         cur.close()
         conn.close()
-        print("✅ Database initialized successfully.")
+        print("✅ Database initialized.")
     except Exception as e:
         print(f"❌ DB Init Error: {e}")
 
@@ -135,8 +130,11 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await context.bot.send_message(chat_id=chat_id, text=ai_reply)
     except Exception as e:
-    print(f"AI Error: {e}") # এটি টার্মিনালে এরর দেখাবে
-    await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {str(e)[:100]}...") # এটি টেলিগ্রামে দেখাবে
+        print(f"AI Error: {e}")
+        # টেলিগ্রামে আসল এররটি দেখানোর ব্যবস্থা
+        error_msg = str(e)[:150]
+        await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {error_msg}")
+
 class WebServer(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
