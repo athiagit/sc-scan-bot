@@ -21,11 +21,8 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
 # জেমিনাই কনফিগার
 genai.configure(api_key=GEMINI_API_KEY)
 
-# মডেল আপডেট করা হলো (সবচেয়ে স্ট্যাবল মডেল)
-try:
-    model = genai.GenerativeModel('gemini-1.5-flash')
-except Exception as e:
-    model = genai.GenerativeModel('gemini-2.5-flash')
+# আপনার নির্দেশ অনুযায়ী মডেল আপডেট করা হলো
+model = genai.GenerativeModel('gemini-3.5-flash')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -132,9 +129,8 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await context.bot.send_message(chat_id=chat_id, text=ai_reply)
     except Exception as e:
-        # আসল এররটি কনসোল এবং টেলিগ্রামে দেখানো হবে
         print(f"AI Error Details: {e}")
-        error_msg = str(e)[:150] # প্রথম ১৫০ অক্ষর
+        error_msg = str(e)[:150] 
         await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {error_msg}")
 
 # ==============================================================================
@@ -212,7 +208,6 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler('link', link_account))
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), chat_with_ai))
     
-    # প্রতি ৫ মিনিটে অ্যালার্ট চেক
     job_queue = application.job_queue
     job_queue.run_repeating(check_alerts, interval=300, first=10)
     
