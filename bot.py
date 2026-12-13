@@ -16,9 +16,9 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
     print("ERROR: Environment Variables missing!")
     exit(1)
 
-# জেমিনাই কনফিগার (সঠিক এবং সক্রিয় মডেল)
+# জেমিনাই কনফিগার (আপনার এরর মেসেজে দেওয়া সঠিক মডেল)
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash')
+model = genai.GenerativeModel('gemini-3.5-flash-lite')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
