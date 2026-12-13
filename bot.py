@@ -18,8 +18,14 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
     print("ERROR: Environment Variables missing!")
     exit(1)
 
+# জেমিনাই কনফিগার
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash-lite')
+
+# মডেল আপডেট করা হলো (সবচেয়ে স্ট্যাবল মডেল)
+try:
+    model = genai.GenerativeModel('gemini-1.5-flash')
+except Exception as e:
+    model = genai.GenerativeModel('gemini-2.5-flash')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -126,21 +132,21 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await context.bot.send_message(chat_id=chat_id, text=ai_reply)
     except Exception as e:
-        print(f"AI Error: {e}")
-        await context.bot.send_message(chat_id=chat_id, text="দুঃখিত, আমি এই মুহূর্তে উত্তর দিতে পারছি না।")
+        # আসল এররটি কনসোল এবং টেলিগ্রামে দেখানো হবে
+        print(f"AI Error Details: {e}")
+        error_msg = str(e)[:150] # প্রথম ১৫০ অক্ষর
+        await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {error_msg}")
 
 # ==============================================================================
-# নতুন ফিচার: প্রাইস অ্যালার্ট চেকার (প্রতি ৫ মিনিটে চলবে)
+# প্রাইস অ্যালার্ট চেকার
 # ==============================================================================
 def get_current_price(symbol):
     try:
         if "USDT" in symbol:
-            # Crypto (Binance)
             url = f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}"
             res = requests.get(url, timeout=5).json()
             return float(res['price'])
         else:
-            # Stock (yfinance)
             ticker = yf.Ticker(symbol)
             data = ticker.history(period="1d")
             if not data.empty:
@@ -153,7 +159,6 @@ async def check_alerts(context: ContextTypes.DEFAULT_TYPE):
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        # ইউজারের ইমেইল ও চ্যাট আইডি জয়েন করে অ্যালার্ট খোঁজা
         cur.execute("""
             SELECT a.id, a.symbol, a.target_price, a.condition, t.chat_id 
             FROM alerts a
@@ -178,7 +183,6 @@ async def check_alerts(context: ContextTypes.DEFAULT_TYPE):
                 
             if triggered:
                 await context.bot.send_message(chat_id=chat_id, text=msg, parse_mode="Markdown")
-                # একবার অ্যালার্ট পাঠানোর পর ডেটাবেস থেকে মুছে ফেলা হবে
                 cur.execute("DELETE FROM alerts WHERE id = %s", (alert_id,))
                 conn.commit()
                 
@@ -208,7 +212,7 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler('link', link_account))
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), chat_with_ai))
     
-    # প্রতি ৫ মিনিটে (৩০০ সেকেন্ড) অ্যালার্ট চেক করার জব সেটআপ
+    # প্রতি ৫ মিনিটে অ্যালার্ট চেক
     job_queue = application.job_queue
     job_queue.run_repeating(check_alerts, interval=300, first=10)
     
