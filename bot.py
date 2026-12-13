@@ -6,8 +6,6 @@ from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler, Messa
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import requests
-import yfinance as yf
 
 # Environment Variables
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -18,11 +16,9 @@ if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY or not DB_URL:
     print("ERROR: Environment Variables missing!")
     exit(1)
 
-# জেমিনাই কনফিগার
+# জেমিনাই কনফিগার (সঠিক এবং সক্রিয় মডেল)
 genai.configure(api_key=GEMINI_API_KEY)
-
-# আপনার নির্দেশ অনুযায়ী মডেল আপডেট করা হলো
-model = genai.GenerativeModel('gemini-3.5-flash')
+model = genai.GenerativeModel('gemini-2.5-flash')
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -50,7 +46,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = ("স্বাগতম! আমি **অরন্যা**, SC Scan-এর ডেটাবেস-কানেক্টেড এআই অ্যাসিস্ট্যান্ট।\n\n"
            "প্রথমে আপনার অ্যাপের ইমেইল দিয়ে নিজেকে লিংক করুন:\n"
            "`/link আপনার_ইমেইল@gmail.com`\n\n"
-           "এরপর আপনি আমাকে যেকোনো প্রশ্ন করতে পারেন এবং প্রাইস অ্যালার্ট পেতে পারবেন।")
+           "এরপর আপনি আমাকে যেকোনো প্রশ্ন করতে পারেন।")
     await context.bot.send_message(chat_id=update.effective_chat.id, text=msg, parse_mode="Markdown")
 
 async def link_account(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -72,9 +68,9 @@ async def link_account(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ON CONFLICT (chat_id) DO UPDATE SET email = EXCLUDED.email
             """, (chat_id, email))
             conn.commit()
-            await context.bot.send_message(chat_id=chat_id, text=f"✅ সফলভাবে লিংক হয়েছে: {email}\nএখন আপনি অ্যালার্ট পাবেন এবং অরন্যাকে প্রশ্ন করতে পারবেন!")
+            await context.bot.send_message(chat_id=chat_id, text=f"✅ সফলভাবে লিংক হয়েছে: {email}")
         else:
-            await context.bot.send_message(chat_id=chat_id, text="❌ এই ইমেইলটি আমাদের অ্যাপে পাওয়া যায়নি। আগে অ্যাপে গুগল দিয়ে লগইন করুন।")
+            await context.bot.send_message(chat_id=chat_id, text="❌ এই ইমেইলটি আমাদের অ্যাপে পাওয়া যায়নি।")
         cur.close()
         conn.close()
     except Exception as e:
@@ -110,14 +106,10 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     prompt = f"""
     You are Aranya (অরন্যা), an intelligent and helpful AI trading assistant for the SC Scan app.
-    Your tone should be polite, professional, and friendly. Always introduce yourself as Aranya if asked.
-    
     The user's app email is: {user_email if user_email else 'Not Linked'}.
     The user's current watchlist contains: {watchlist_str}.
-    
     User's question: {user_message}
-    
-    Answer the question in Bengali. If they ask about their watchlist, use the provided list.
+    Answer the question in Bengali.
     """
     
     try:
@@ -132,60 +124,6 @@ async def chat_with_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"AI Error Details: {e}")
         error_msg = str(e)[:150] 
         await context.bot.send_message(chat_id=chat_id, text=f"দুঃখিত, এরর: {error_msg}")
-
-# ==============================================================================
-# প্রাইস অ্যালার্ট চেকার
-# ==============================================================================
-def get_current_price(symbol):
-    try:
-        if "USDT" in symbol:
-            url = f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}"
-            res = requests.get(url, timeout=5).json()
-            return float(res['price'])
-        else:
-            ticker = yf.Ticker(symbol)
-            data = ticker.history(period="1d")
-            if not data.empty:
-                return float(data['Close'].iloc[-1])
-    except Exception as e:
-        print(f"Price fetch error for {symbol}: {e}")
-    return None
-
-async def check_alerts(context: ContextTypes.DEFAULT_TYPE):
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("""
-            SELECT a.id, a.symbol, a.target_price, a.condition, t.chat_id 
-            FROM alerts a
-            JOIN telegram_links t ON a.email = t.email
-        """)
-        alerts = cur.fetchall()
-        
-        for alert in alerts:
-            alert_id, symbol, target_price, condition, chat_id = alert
-            current_price = get_current_price(symbol)
-            
-            if current_price is None:
-                continue
-                
-            triggered = False
-            if condition == 'above' and current_price >= target_price:
-                triggered = True
-                msg = f"🚨 **অ্যালার্ট ট্রিগার!**\n\n{symbol} এর দাম এখন **${current_price:.4f}**, যা আপনার টার্গেট **${target_price}** এর উপরে চলে গেছে।"
-            elif condition == 'below' and current_price <= target_price:
-                triggered = True
-                msg = f"🚨 **অ্যালার্ট ট্রিগার!**\n\n{symbol} এর দাম এখন **${current_price:.4f}**, যা আপনার টার্গেট **${target_price}** এর নিচে নেমে গেছে।"
-                
-            if triggered:
-                await context.bot.send_message(chat_id=chat_id, text=msg, parse_mode="Markdown")
-                cur.execute("DELETE FROM alerts WHERE id = %s", (alert_id,))
-                conn.commit()
-                
-        cur.close()
-        conn.close()
-    except Exception as e:
-        print(f"Alert Check Error: {e}")
 
 class WebServer(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -208,8 +146,5 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler('link', link_account))
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), chat_with_ai))
     
-    job_queue = application.job_queue
-    job_queue.run_repeating(check_alerts, interval=300, first=10)
-    
-    print("অরন্যা বট এবং অ্যালার্ট সার্ভিস চালু হয়েছে...")
+    print("অরন্যা বট চালু হয়েছে...")
     application.run_polling()
