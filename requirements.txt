@@ -1,5 +1,8 @@
-python-telegram-bot[job-queue]
-google-generativeai
-psycopg2-binary
-requests
-yfinance
+# SC Scan Telegram bot — save this as requirements.txt in the sc-scan-bot repository.
+# The [job-queue] extra is kept as it was; bot.py does NOT use JobQueue (alerts run in a thread).
+python-telegram-bot[job-queue]>=20.7
+# google-generativeai is the older Gemini library (kept so the bot behaves as before).
+google-generativeai>=0.8.0
+psycopg2-binary>=2.9.0
+requests>=2.31.0
+yfinance>=0.2.30
